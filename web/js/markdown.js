@@ -461,10 +461,10 @@ function isImageOnlyLine(a_line) {
  * 段落などの中の書式（太字・リンク・画像・インラインコード等）を HTML にする。
  * CommonMark の規則を簡略化したもの。閉じ側の記号が見つからない場合は、記号を文字のまま表示する。
  * 先頭から1文字ずつ見て、書式の始まりの記号があればその書式として読み、無ければ文字として出力する。
- * 文中にそのまま書かれたメールアドレスは、mailto のリンクとして表示する（GitHub と同じ。保存する時は書いたままにする。
- * data-bare="1" の印を付け、serializeInline でリンクの文字だけを書き出す）。
+ * 文中にそのまま書かれたメールアドレス・URL（http:// ・ https:// で始まるもの）は、リンクとして表示する（GitHub と同じ。
+ * 保存する時は書いたままにする。data-bare="1" の印を付け、serializeInline でリンクの文字だけを書き出す）。
  * @param {string} a_text 段落・見出し・セル等の Markdown の文字列（段落内の改行を含んでよい）
- * @param {boolean} [a_inLink] リンクの文字の中か（リンクの中のメールアドレスは、リンクにしない）
+ * @param {boolean} [a_inLink] リンクの文字の中か（リンクの中のメールアドレス・URL は、リンクにしない）
  * @returns {string} HTML
  */
 export function renderInline(a_text, a_inLink = false) {
@@ -566,6 +566,15 @@ export function renderInline(a_text, a_inLink = false) {
         continue;
       }
     }
+    // そのまま書かれた URL（http:// ・ https:// で始まり、前が英数字・URL の一部になる文字でない所から始まるもの）
+    if (!a_inLink && ('h' === ch || 'H' === ch) && !RE_URL_PREV_CHAR.test(s[i - 1] || '')) {
+      const m = s.slice(i).match(RE_BARE_URL);
+      if (m) {
+        out += `<a href="${escapeHtml(m[0])}" data-bare="1">${escapeHtml(m[0])}</a>`;
+        i += m[0].length;
+        continue;
+      }
+    }
     // そのまま書かれたメールアドレス（前がメールアドレス・URL の一部になる文字でない所から始まるもの）
     if (!a_inLink && '@' !== ch && !RE_EMAIL_PREV_CHAR.test(s[i - 1] || '')) {
       const m = s.slice(i).match(RE_BARE_EMAIL);
@@ -588,6 +597,33 @@ export function renderInline(a_text, a_inLink = false) {
 export const RE_BARE_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}(?![A-Za-z0-9-]|\.[A-Za-z0-9])/;
 /** メールアドレスの直前にあると、そこからはメールアドレスとみなさない文字（メールアドレス・URL の一部になる文字）。 */
 export const RE_EMAIL_PREV_CHAR = /[A-Za-z0-9._%+\-/@]/;
+
+/** URL の途中に使える文字（RFC 3986 の文字のうち、Markdown の記号と紛らわしい「*」「[」「]」と、括弧を除いたもの）。 */
+const URL_CHAR = "[A-Za-z0-9\\-._~:/?#@!$&'+,;=%]";
+/** URL の中の、対になった括弧（「https://ja.wikipedia.org/wiki/A_(B)」等）。 */
+const URL_PAREN = `\\(${URL_CHAR}*\\)`;
+/**
+ * 文中にそのまま書かれた URL（文字列の先頭から。http:// ・ https:// で始まるもの）。空白・日本語の文字・「<」「>」「"」等の
+ * URL に使えない文字の手前までを URL とする。最後の文の句読点（「.」「,」「:」「;」「!」「?」）・引用符・「_」「~」、対に
+ * なっていない閉じ括弧は含めない（GitHub と同じ。mde の MarkdownConverter.BARE_URL_PATTERN と同じ）。
+ */
+export const RE_BARE_URL = new RegExp(
+  `^https?://[A-Za-z0-9](?:(?:${URL_CHAR}|${URL_PAREN})*(?:[A-Za-z0-9\\-/#=&%+$@]|${URL_PAREN}))?`, 'i');
+/** URL の直前にあると、そこからは URL とみなさない文字（英数字・URL の一部になる文字・HTML の属性の値の「="」）。 */
+export const RE_URL_PREV_CHAR = /[A-Za-z0-9._%+\-/@:="]/;
+
+/**
+ * 文中にそのまま書いたメールアドレス・URL のリンク（data-bare）の、今のリンク先（リンクの文字が書き直されていても、
+ * 今の文字から作る）。それ以外のリンクは href。
+ * @param {HTMLAnchorElement} a_link リンク
+ * @returns {string} リンク先
+ */
+export function linkTarget(a_link) {
+  const href = a_link.getAttribute('href') || '';
+  if (!a_link.dataset.bare) return href;
+  const text = a_link.textContent.replace(/\u200b/g, '').trim();
+  return href.toLowerCase().startsWith('mailto:') ? `mailto:${text}` : text;
+}
 
 /**
  * インラインコードの閉じ側（開き側と同じ数のバッククォート）を探す。
@@ -1130,7 +1166,7 @@ function collectInlineItems(a_el, a_styles, a_underscore, a_out) {
       case 'A': {
         const href = node.getAttribute('href') || '';
         if (node.dataset.bare) {
-          // 文中にそのまま書かれていたメールアドレス（renderInline 参照）：書かれたままの文字を書き出す
+          // 文中にそのまま書かれていたメールアドレス・URL（renderInline 参照）：書かれたままの文字を書き出す
           atom(node.textContent);
         } else if (node.dataset.auto) {
           // <https://...> や <name@example.com> の形で書かれていたリンク

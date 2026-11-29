@@ -13,7 +13,8 @@
 //  - 貼り付け：文字は Markdown として読み、書式にして貼る（Ctrl+Shift+V は書式なし）。Excel 等の表は表にして貼る。
 //  - コピー：他のアプリ向けの HTML と、mdew どうしで書式を保つ Markdown も一緒にコピーする（clipboard.js）。
 //  - 画像：ダブルクリック・右クリックの「画像を開く」で、既定のアプリで開く（ホストが開く）。
-import { parseBlocks, renderBlock, renderInline, serializeBlock, imageSource, imageMarkupWithWidth, gapLineCount, blankLinesIn, RE_BARE_EMAIL, RE_EMAIL_PREV_CHAR } from './markdown.js';
+import { parseBlocks, renderBlock, renderInline, serializeBlock, imageSource, imageMarkupWithWidth, gapLineCount, blankLinesIn, RE_BARE_EMAIL, RE_EMAIL_PREV_CHAR,
+  RE_BARE_URL, RE_URL_PREV_CHAR, linkTarget } from './markdown.js';
 import { t } from './i18n.js';
 import {
   MARKDOWN_MIME, setClipboardData, writeClipboard, lastCopiedMarkdown, buildCopyData, buildExcelCopy, buildTableCopy,
@@ -983,7 +984,9 @@ export class Editor {
 
   /** 入力された文字に応じて、見た目の書式に変換する（applyBlockRule・applyInlineRule）。 */
   applyInputRules() {
-    if (this.applyBlockRule() || this.applyInlineRule() || this.linkifyEmailBeforeCaret(true)) this.changed();
+    if (this.applyBlockRule() || this.applyInlineRule() || this.linkifyEmailBeforeCaret(true) || this.linkifyUrlBeforeCaret(true)) {
+      this.changed();
+    }
   }
 
   /**
@@ -1012,21 +1015,66 @@ export class Editor {
     if (RE_EMAIL_PREV_CHAR.test(body[start - 1] || '')) return false;
     const email = m[0].match(RE_BARE_EMAIL);
     if (!email || email[0].length !== m[0].length) return false;
-    this.checkpoint('edit');
-    const after = node.data.slice(sel.anchorOffset);
-    node.data = body.slice(0, start);
-    const link = document.createElement('a');
-    link.setAttribute('href', `mailto:${email[0]}`);
-    link.dataset.bare = '1';
-    link.textContent = email[0];
-    const rest = document.createTextNode(tail + after);
-    node.after(link, rest);
-    const range = document.createRange();
-    range.setStart(rest, tail.length);
-    range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
+    this.replaceWithBareLink(sel, node, start, email[0], `mailto:${email[0]}`, tail);
     return true;
+  }
+
+  /**
+   * カーソルの直前に書いた URL（http:// ・ https:// で始まるもの）を、リンク（data-bare。保存する時は書いたまま）にする。
+   * 読み込んだ時と同じ表示にするため（markdown.js の renderInline 参照）、URL の後ろに空白・日本語の文字等（URL に
+   * 使えない文字）を打った時（a_typed）と、Enter を押す直前（!a_typed）に呼ぶ。URL の後ろの句読点（「.」「,」等）は、
+   * 読み込んだ時と同じく URL に含めない。コード・リンクの中では何もしない。
+   * @param {boolean} a_typed URL の後ろに、URL に使えない文字を1文字打った直後か
+   * @returns {boolean} リンクにしたか
+   */
+  linkifyUrlBeforeCaret(a_typed) {
+    const sel = getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed || 3 !== sel.anchorNode.nodeType || !this.m_root.contains(sel.anchorNode)) {
+      return false;
+    }
+    const node = sel.anchorNode;
+    if (node.parentElement.closest('code,pre,.md-raw,a')) return false;
+    const before = node.data.slice(0, sel.anchorOffset);
+    // 打った1文字は、URL に使えない文字の時だけ（URL の途中の文字を打っている間は、まだリンクにしない）
+    if (a_typed && /[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]$/.test(before)) return false;
+    const body = a_typed ? before.slice(0, -1) : before;
+    // URL の始まりの候補：最後の「http://」「https://」
+    const lower = body.toLowerCase();
+    const start = Math.max(lower.lastIndexOf('http://'), lower.lastIndexOf('https://'));
+    if (start < 0 || RE_URL_PREV_CHAR.test(body[start - 1] || '')) return false;
+    const candidate = body.slice(start);
+    const m = candidate.match(RE_BARE_URL);
+    // URL の後ろに残るのは、URL に含めない句読点・閉じ括弧等だけ（空白等をはさんだ先の URL はリンクにしない）
+    if (!m || !/^[?!.,:;_~'*)]*$/.test(candidate.slice(m[0].length))) return false;
+    this.replaceWithBareLink(sel, node, start, m[0], m[0], candidate.slice(m[0].length) + before.slice(body.length));
+    return true;
+  }
+
+  /**
+   * linkifyEmailBeforeCaret・linkifyUrlBeforeCaret：カーソルのある文字の、a_start からのメールアドレス・URL を、
+   * リンク（data-bare）にし、カーソルをその後ろ（a_tail の後ろ）に置く。
+   * @param {Selection} a_sel 選択範囲
+   * @param {Text} a_node カーソルのある文字
+   * @param {number} a_start メールアドレス・URL の始まりの位置
+   * @param {string} a_text リンクの文字
+   * @param {string} a_href リンク先
+   * @param {string} a_tail リンクの後ろに続ける文字（後ろに打った文字等）
+   */
+  replaceWithBareLink(a_sel, a_node, a_start, a_text, a_href, a_tail) {
+    this.checkpoint('edit');
+    const after = a_node.data.slice(a_sel.anchorOffset);
+    a_node.data = a_node.data.slice(0, a_start);
+    const link = document.createElement('a');
+    link.setAttribute('href', a_href);
+    link.dataset.bare = '1';
+    link.textContent = a_text;
+    const rest = document.createTextNode(a_tail + after);
+    a_node.after(link, rest);
+    const range = document.createRange();
+    range.setStart(rest, a_tail.length);
+    range.collapse(true);
+    a_sel.removeAllRanges();
+    a_sel.addRange(range);
   }
 
   /**
@@ -1247,8 +1295,10 @@ export class Editor {
       this.changed();
       return;
     }
-    // Enter の直前に書いたメールアドレスは、mailto のリンクにする（linkifyEmailBeforeCaret）
-    if ('Enter' === key && !e.ctrlKey && !e.altKey && this.linkifyEmailBeforeCaret(false)) this.changed();
+    // Enter の直前に書いたメールアドレス・URL は、リンクにする（linkifyEmailBeforeCaret・linkifyUrlBeforeCaret）
+    if ('Enter' === key && !e.ctrlKey && !e.altKey && (this.linkifyEmailBeforeCaret(false) || this.linkifyUrlBeforeCaret(false))) {
+      this.changed();
+    }
     if ('Enter' === key && !e.shiftKey) {
       if (this.onEnter(e, block)) this.changed();
     } else if ('Tab' === key) {
@@ -1746,8 +1796,8 @@ export class Editor {
     const down = this.m_mouseDown;
     const notDragged = down && Math.abs(e.clientX - down.x) < 5 && Math.abs(e.clientY - down.y) < 5;
     if (link && !e.shiftKey && 1 === e.detail && notDragged) {
-      // 文中にそのまま書いたメールアドレスのリンク（data-bare）は、書き直されていても今の文字で開く
-      this.m_handlers.onOpenLink(link.dataset.bare ? `mailto:${link.textContent.trim()}` : link.getAttribute('href'));
+      // 文中にそのまま書いたメールアドレス・URL のリンク（data-bare）は、書き直されていても今の文字で開く
+      this.m_handlers.onOpenLink(linkTarget(link));
       return;
     }
     const box = e.target;
@@ -1918,8 +1968,8 @@ export class Editor {
   linkMenuItem(a_target) {
     const link = a_target.closest && a_target.closest('a[href]');
     if (!link || !this.m_root.contains(link)) return null;
-    // 文中にそのまま書いたメールアドレスのリンク（data-bare）は、今の文字のアドレス（クリックで開く時と同じ）
-    const url = link.dataset.bare ? `mailto:${link.textContent.replace(/\u200b/g, '').trim()}` : link.getAttribute('href');
+    // 文中にそのまま書いたメールアドレス・URL のリンク（data-bare）は、今の文字のアドレス（クリックで開く時と同じ）
+    const url = linkTarget(link);
     const submenu = [
       { label: t('リンクを開く'), run: () => this.m_handlers.onOpenLink(url) },
       { label: t('URLをコピー'), run: () => writeClipboard({ text: url }) },

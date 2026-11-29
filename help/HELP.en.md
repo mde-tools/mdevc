@@ -239,6 +239,9 @@ move the cursor with the arrow keys. When you hover over a link, its target is s
 - An email address written as plain text (`name@example.com`) is also shown as a mailto link (as on GitHub;
   it is saved as written, without `< >`). When you type one, it becomes a link when you type a space or punctuation
   after it, or press Enter.
+- A URL written as plain text (one that starts with `http://` or `https://`, such as `https://example.com`) is also
+  shown as a link in the same way, and is saved as written. A punctuation mark (such as `.` or `,`) right after the URL
+  is not part of the link.
 - `#heading` links: move to that heading in the document.
 - Links to a file with a relative path (such as `other.md` or `LICENSE.txt`): open that file in another VS Code tab
   (Markdown files open in mdevc, and other files open in the usual VS Code editor).

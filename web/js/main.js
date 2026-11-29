@@ -36,7 +36,7 @@
 //                {cmd:'menuSelected', id} / {cmd:'menuClosed', name} / {cmd:'menuSwitch', name, keyboard} /
 //                {cmd:'confirmClose'}
 import { Editor, showMenu, closeMenu } from './editor.js';
-import { setJoinSoftBreaks, parseBlocks, renderBlock, imageSource } from './markdown.js';
+import { setJoinSoftBreaks, parseBlocks, renderBlock, imageSource, linkTarget } from './markdown.js';
 import { FolderView, pathKey } from './folder.js';
 import { FindEngine, findAllIn, expandReplacement } from './find.js';
 import { host, watchTheme, installKeyRouter } from './host.js';
@@ -122,7 +122,7 @@ const editor = new Editor($('doc'), {
   // 右クリックの「リンクを編集…」：今のリンク先を入れたダイアログをホスト側で出す。編集するリンクは、結果（linkUrl）が
   // 届くまで覚えておく。ブラウザ単体で開いた時（動作確認用）は prompt で聞く
   onEditLink: (a_link) => {
-    const current = a_link.dataset.bare ? `mailto:${a_link.textContent.trim()}` : a_link.getAttribute('href') || '';
+    const current = linkTarget(a_link);
     if (!host) {
       const url = (prompt(t('リンク先のURLを入力してください'), current) || '').trim();
       if (url) editor.editLink(a_link, url);

@@ -154,6 +154,8 @@ attribute, so it looks the same on GitHub and in other Markdown apps.
 
 Links open with a single click: web links in your browser, `#heading` links inside the document, and relative links to
 other Markdown files in a new VS Code tab.
+URLs (such as `https://example.com`) and email addresses written as plain text are also shown as links (and saved as
+written).
 
 ## Keyboard
 
