@@ -1,5 +1,9 @@
 # Change Log
 
+## 1.0.9
+
+* Show URLs written as plain text (starting with `http://` or `https://`) as links, as on GitHub. They are saved as written. A typed URL becomes a link when you type a space or punctuation after it, or press Enter.
+
 ## 1.0.8
 
 * Fix tables inside list items turning into plain text after editing the list, saving, and reopening the file (a blank line is now written before and after the table).
