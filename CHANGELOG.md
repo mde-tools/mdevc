@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+* Enter in the last row of a table inside a list item now adds the next item (the same as mde). If the item has more text after the table, the cursor moves there as before.
+
 ## 1.0.9
 
 * Show URLs written as plain text (starting with `http://` or `https://`) as links, as on GitHub. They are saved as written. A typed URL becomes a link when you type a space or punctuation after it, or press Enter.
