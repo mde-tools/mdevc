@@ -1,8 +1,9 @@
 # Change Log
 
-## Unreleased
+## 1.0.10
 
 * Enter in the last row of a table inside a list item now adds the next item (the same as mde). If the item has more text after the table, the cursor moves there as before.
+* The README now introduces mdevs, the same editor for Visual Studio.
 
 ## 1.0.9
 
