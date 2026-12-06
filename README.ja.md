@@ -6,6 +6,9 @@
 
 日本語 | [英語](README.md)
 
+> **Visual Studio でも使えます：** 同じエディタを、Visual Studio 2022（17.14 以降）・Visual Studio 2026 用の
+> [mdevs](https://marketplace.visualstudio.com/items?itemName=mde-tools.mdevs) として公開しています。
+
 ![GitHubスタイルで文書を編集している mdevc の画面。表・貼り付けた画像・mdevc アウトライン・右クリックのメニュー](images/readme/editor-screen-gh-style_JPN.png)
 
 ## mdevc の特長
@@ -181,6 +184,12 @@ Ctrl+Enter で下に行を挿入します。
 「言語」は、編集画面・拡張機能が出すお知らせ・ヘルプに使います。コマンドパレットや設定の画面など、VS Code
 自身が表示するコマンド名・設定名は、VS Code の表示言語に合わせて表示されます。配色（明るい・暗い）は、VS Code の
 配色に合わせて自動で切り替わります。
+
+## Visual Studio 版の mdevs
+
+Visual Studio も使っている方は、[mdevs](https://marketplace.visualstudio.com/items?itemName=mde-tools.mdevs) もお試しください。mdevc と同じ編集の仕組みで作った、
+Visual Studio 2022（17.14 以降）・Visual Studio 2026 用の Markdown エディタです。見た目・キー操作・右クリックの
+メニューも mdevc と同じなので、VS Code と Visual Studio のどちらでも、同じ使い方で同じファイルを編集できます。
 
 ## 制限事項
 

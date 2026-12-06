@@ -6,6 +6,9 @@ preview, no switching back and forth — and the file you save is still plain Ma
 
 English | [Japanese](README.ja.md)
 
+> **Also available for Visual Studio:** [mdevs](https://marketplace.visualstudio.com/items?itemName=mde-tools.mdevs), the same editor for Visual Studio 2022 (17.14 or later)
+> and Visual Studio 2026.
+
 ![mdevc editing a Markdown document in GitHub style, with a table, a pasted image, the mdevc Outline, and the context menu](images/readme/editor-screen-gh-style_ENG.png)
 
 ## What makes mdevc different
@@ -179,6 +182,13 @@ Open Settings (`Ctrl+,`) and search for "mdevc". Changes apply immediately to al
 The Language setting applies to the editor screen, the messages of the extension, and the help. Command and setting
 names shown by VS Code itself follow the VS Code display language. Light and dark appearance follows your VS Code
 color theme.
+
+## mdevs for Visual Studio
+
+If you also use Visual Studio, try [mdevs](https://marketplace.visualstudio.com/items?itemName=mde-tools.mdevs) — the same WYSIWYG Markdown editor for Visual Studio 2022
+(17.14 or later) and Visual Studio 2026, built on the same editing engine as mdevc. The look, the keys, and the
+right-click menu are the same, so you can edit the same Markdown files in the same way in either VS Code or
+Visual Studio.
 
 ## Known limitations
 
